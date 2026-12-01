@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import "./App.css";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import Collaboration from "./Collaboration";
 
 const API = "http://localhost:5001";
 
@@ -38,13 +41,43 @@ function App() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  const [aiCode, setAiCode] = useState("");
+  const [aiLanguage, setAiLanguage] = useState("javascript");
+  const [aiReview, setAiReview] = useState("");
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+
   const [tasks, setTasks] = useState([]);
   const [repositories, setRepositories] = useState([]);
+
+  const [generatedTests, setGeneratedTests] = useState("");
+  const [testGenerationLoading, setTestGenerationLoading] = useState(false);
+
+  const [bugFixResult, setBugFixResult] = useState("");
+  const [bugFixLoading, setBugFixLoading] = useState(false);
+
+  const [codeExplanation, setCodeExplanation] = useState("");
+  const [explanationLoading, setExplanationLoading] = useState(false);
+
+  const [documentation, setDocumentation] = useState("");
+  const [documentationLoading, setDocumentationLoading] = useState(false);
+
+  const [refactoredCode, setRefactoredCode] = useState("");
+  const [refactoringLoading, setRefactoringLoading] = useState(false);
 
   // GitHub repository browser state
   const [githubRepositories, setGithubRepositories] = useState([]);
   const [githubReposLoading, setGithubReposLoading] = useState(false);
   const [importingRepoId, setImportingRepoId] = useState(null);
+
+  const [indexingRepoId, setIndexingRepoId] = useState(null);
+  const [indexingResults, setIndexingResults] = useState({});
+
+  // Codebase Chat (RAG)
+  const [selectedRepositoryId, setSelectedRepositoryId] = useState("");
+  const [codebaseQuestion, setCodebaseQuestion] = useState("");
+  const [codebaseAnswer, setCodebaseAnswer] = useState("");
+  const [codebaseSources, setCodebaseSources] = useState([]);
+  const [codebaseLoading, setCodebaseLoading] = useState(false);
 
   const [authMode, setAuthMode] = useState("login");
   const [authForm, setAuthForm] = useState({
@@ -80,17 +113,13 @@ function App() {
         setNotice("GitHub account connected successfully!");
       } else if (githubResult === "invalid_state") {
         setError(
-          "GitHub connection failed: Invalid OAuth state. Please try again."
+          "GitHub connection failed: Invalid OAuth state. Please try again.",
         );
       } else {
         setError("GitHub connection failed. Please try again.");
       }
 
-      window.history.replaceState(
-        {},
-        document.title,
-        window.location.pathname
-      );
+      window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
 
@@ -181,7 +210,7 @@ function App() {
   // Disconnect GitHub account
   async function disconnectGitHub() {
     const confirmed = window.confirm(
-      "Are you sure you want to disconnect your GitHub account?"
+      "Are you sure you want to disconnect your GitHub account?",
     );
 
     if (!confirmed) return;
@@ -218,13 +247,46 @@ function App() {
 
       setGithubRepositories(data.repositories || []);
 
-      setNotice(
-        `Successfully fetched ${data.count} GitHub repositories.`
-      );
+      setNotice(`Successfully fetched ${data.count} GitHub repositories.`);
     } catch (err) {
       setError(err.message);
     } finally {
       setGithubReposLoading(false);
+    }
+  }
+
+  // Index GitHub repository for RAG
+  async function indexRepository(repo) {
+    if (!activeProject) {
+      setError("Please select a project first.");
+      return;
+    }
+
+    try {
+      setError("");
+      setNotice("");
+      setIndexingRepoId(repo.id);
+
+      const data = await api(
+        `/api/repositories/${activeProject.id}/${repo.id}/index`,
+        token,
+        { method: "POST" },
+      );
+
+      setIndexingResults((prev) => ({
+        ...prev,
+        [repo.id]: data.statistics,
+      }));
+
+      setNotice(
+        `${repo.fullName} indexed successfully! ` +
+          `${data.statistics.indexedFiles} files and ` +
+          `${data.statistics.indexedChunks} chunks processed.`,
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setIndexingRepoId(null);
     }
   }
 
@@ -236,7 +298,7 @@ function App() {
     }
 
     const alreadyImported = repositories.some(
-      (item) => item.fullName.toLowerCase() === repo.fullName.toLowerCase()
+      (item) => item.fullName.toLowerCase() === repo.fullName.toLowerCase(),
     );
 
     if (alreadyImported) {
@@ -429,7 +491,7 @@ function App() {
         token,
         {
           method: "DELETE",
-        }
+        },
       );
 
       setNotice("Repository disconnected successfully.");
@@ -444,10 +506,181 @@ function App() {
       const data = await api(`/api/urls/${code}/analytics`, token);
 
       alert(
-        `Original URL: ${data.analytics.originalUrl}\nTotal clicks: ${data.analytics.totalClicks}`
+        `Original URL: ${data.analytics.originalUrl}\nTotal clicks: ${data.analytics.totalClicks}`,
       );
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  // Submit code to the AI service for review
+  async function reviewCode(e) {
+    e.preventDefault();
+    setAiReview("");
+    setError("");
+    setAiReviewLoading(true);
+
+    try {
+      const data = await api("/api/ai/review", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setAiReview(data.review || "No review was returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setAiReviewLoading(false);
+    }
+  }
+
+  async function generateTests(e) {
+    e.preventDefault();
+    setGeneratedTests("");
+    setError("");
+    setTestGenerationLoading(true);
+
+    try {
+      const data = await api("/api/ai/generate-tests", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setGeneratedTests(data.testCases || "No test cases returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setTestGenerationLoading(false);
+    }
+  }
+
+  async function fixBugs(e) {
+    e.preventDefault();
+    setBugFixResult("");
+    setError("");
+    setBugFixLoading(true);
+
+    try {
+      const data = await api("/api/ai/fix-bugs", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setBugFixResult(data.bugFix || "No bug-fixing result returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBugFixLoading(false);
+    }
+  }
+
+  async function explainCode(e) {
+    e.preventDefault();
+    setCodeExplanation("");
+    setError("");
+    setExplanationLoading(true);
+
+    try {
+      const data = await api("/api/ai/explain", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setCodeExplanation(data.explanation || "No explanation returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setExplanationLoading(false);
+    }
+  }
+
+  async function generateDocumentation(e) {
+    e.preventDefault();
+    setDocumentation("");
+    setError("");
+    setDocumentationLoading(true);
+
+    try {
+      const data = await api("/api/ai/documentation", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setDocumentation(data.documentation || "No documentation returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDocumentationLoading(false);
+    }
+  }
+
+  async function refactorCode(e) {
+    e.preventDefault();
+    setRefactoredCode("");
+    setError("");
+    setRefactoringLoading(true);
+
+    try {
+      const data = await api("/api/ai/refactor", token, {
+        method: "POST",
+        body: JSON.stringify({
+          code: aiCode,
+          language: aiLanguage,
+        }),
+      });
+
+      setRefactoredCode(data.refactoredCode || "No refactored code returned.");
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRefactoringLoading(false);
+    }
+  }
+
+  async function askCodebase(e) {
+    e.preventDefault();
+
+    if (!activeProject || !selectedRepositoryId) {
+      setError("Please select a repository.");
+      return;
+    }
+
+    setError("");
+    setCodebaseAnswer("");
+    setCodebaseSources([]);
+    setCodebaseLoading(true);
+
+    try {
+      const data = await api("/api/ai/ask-codebase", token, {
+        method: "POST",
+        body: JSON.stringify({
+          projectId: activeProject.id,
+          repositoryId: selectedRepositoryId,
+          question: codebaseQuestion,
+        }),
+      });
+
+      setCodebaseAnswer(data.answer || "No answer returned.");
+      setCodebaseSources(data.sources || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setCodebaseLoading(false);
     }
   }
 
@@ -462,13 +695,9 @@ function App() {
             </span>
           </div>
 
-          <h1>
-            {authMode === "login" ? "Welcome back" : "Create account"}
-          </h1>
+          <h1>{authMode === "login" ? "Welcome back" : "Create account"}</h1>
 
-          <p className="muted">
-            Your collaborative development workspace.
-          </p>
+          <p className="muted">Your collaborative development workspace.</p>
 
           {error && <div className="error">{error}</div>}
 
@@ -542,6 +771,14 @@ function App() {
     { id: "tasks", icon: "☑", label: "Tasks" },
     { id: "repositories", icon: "⌘", label: "Repositories" },
     { id: "team", icon: "♧", label: "Team" },
+    { id: "collaboration", icon: "⌨", label: "Live Collaboration" },
+    { id: "ai-review", icon: "✦", label: "AI Code Review" },
+    { id: "test-generator", icon: "✓", label: "AI Test Generator" },
+    { id: "bug-fixer", icon: "⚡", label: "AI Bug Fixer" },
+    { id: "code-explainer", icon: "📖", label: "AI Code Explanation" },
+    { id: "documentation", icon: "📝", label: "AI Documentation" },
+    { id: "refactor", icon: "♻️", label: "AI Code Refactoring" },
+    { id: "codebase-chat", icon: "💬", label: "Codebase Chat" },
     { id: "shortener", icon: "↗", label: "URL Shortener" },
   ];
 
@@ -563,9 +800,7 @@ function App() {
           <select
             value={activeProject?.id || ""}
             onChange={(e) =>
-              setActiveProject(
-                projects.find((p) => p.id === e.target.value)
-              )
+              setActiveProject(projects.find((p) => p.id === e.target.value))
             }
           >
             {projects.map((project) => (
@@ -611,15 +846,12 @@ function App() {
         <header className="topbar">
           <div>
             <span className="breadcrumb">Workspace / </span>
-            <strong>
-              {navItems.find((n) => n.id === page)?.label}
-            </strong>
+            <strong>{navItems.find((n) => n.id === page)?.label}</strong>
           </div>
 
           <div className="topbar-right">
             <span className="online-dot"></span>
             Backend connected
-
             <div className="top-avatar">
               {user?.name?.charAt(0)?.toUpperCase() || "U"}
             </div>
@@ -649,13 +881,9 @@ function App() {
                 <>
                   <div className="page-heading">
                     <div>
-                      <span className="eyebrow">
-                        DEVELOPER WORKSPACE
-                      </span>
+                      <span className="eyebrow">DEVELOPER WORKSPACE</span>
 
-                      <h1>
-                        Good to see you, {user?.name?.split(" ")[0]}.
-                      </h1>
+                      <h1>Good to see you, {user?.name?.split(" ")[0]}.</h1>
 
                       <p className="muted">
                         Here's what's happening in your workspace.
@@ -685,9 +913,7 @@ function App() {
                     <StatCard
                       label="Completed Tasks"
                       value={
-                        tasks.filter(
-                          (t) => t.status === "COMPLETED"
-                        ).length
+                        tasks.filter((t) => t.status === "COMPLETED").length
                       }
                       icon="✓"
                     />
@@ -698,9 +924,7 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Recent Tasks</h2>
-                          <p className="muted">
-                            Your project's tasks
-                          </p>
+                          <p className="muted">Your project's tasks</p>
                         </div>
 
                         <button
@@ -716,9 +940,7 @@ function App() {
                       ) : (
                         tasks
                           .slice(0, 5)
-                          .map((task) => (
-                            <TaskRow key={task.id} task={task} />
-                          ))
+                          .map((task) => <TaskRow key={task.id} task={task} />)
                       )}
                     </div>
 
@@ -726,9 +948,7 @@ function App() {
                       <div className="panel-heading">
                         <div>
                           <h2>Connected Repositories</h2>
-                          <p className="muted">
-                            GitHub integrations
-                          </p>
+                          <p className="muted">GitHub integrations</p>
                         </div>
 
                         <button
@@ -766,10 +986,7 @@ function App() {
                       </div>
                     </div>
 
-                    <form
-                      className="inline-form"
-                      onSubmit={createProject}
-                    >
+                    <form className="inline-form" onSubmit={createProject}>
                       <input
                         placeholder="New project name"
                         required
@@ -793,18 +1010,14 @@ function App() {
                         }
                       />
 
-                      <button className="primary-btn">
-                        + New Project
-                      </button>
+                      <button className="primary-btn">+ New Project</button>
                     </form>
 
                     <div className="project-list">
                       {projects.map((project) => (
                         <button
                           className={`project-card ${
-                            activeProject?.id === project.id
-                              ? "selected"
-                              : ""
+                            activeProject?.id === project.id ? "selected" : ""
                           }`}
                           key={project.id}
                           onClick={() => setActiveProject(project)}
@@ -830,10 +1043,7 @@ function App() {
                 >
                   {activeProject && (
                     <>
-                      <form
-                        className="form-panel"
-                        onSubmit={createTask}
-                      >
+                      <form className="form-panel" onSubmit={createTask}>
                         <h3>Create a task</h3>
 
                         <input
@@ -873,42 +1083,28 @@ function App() {
                           <option value="HIGH">High priority</option>
                         </select>
 
-                        <button className="primary-btn">
-                          Create Task
-                        </button>
+                        <button className="primary-btn">Create Task</button>
                       </form>
 
                       <div className="panel">
                         <h2>All Tasks ({tasks.length})</h2>
 
                         {tasks.map((task) => (
-                          <div
-                            className="task-list-row"
-                            key={task.id}
-                          >
+                          <div className="task-list-row" key={task.id}>
                             <div>
                               <strong>{task.title}</strong>
-                              <p className="muted">
-                                {task.description}
-                              </p>
+                              <p className="muted">{task.description}</p>
                             </div>
 
                             <select
                               value={task.status}
                               onChange={(e) =>
-                                updateTaskStatus(
-                                  task.id,
-                                  e.target.value
-                                )
+                                updateTaskStatus(task.id, e.target.value)
                               }
                             >
                               <option value="TODO">To do</option>
-                              <option value="IN_PROGRESS">
-                                In progress
-                              </option>
-                              <option value="COMPLETED">
-                                Completed
-                              </option>
+                              <option value="IN_PROGRESS">In progress</option>
+                              <option value="COMPLETED">Completed</option>
                             </select>
                           </div>
                         ))}
@@ -975,8 +1171,8 @@ function App() {
                             <div>
                               <h2>Import from GitHub</h2>
                               <p className="muted">
-                                Browse your GitHub repositories and import
-                                them into {activeProject.name}.
+                                Browse your GitHub repositories and import them
+                                into {activeProject.name}.
                               </p>
                             </div>
 
@@ -1008,14 +1204,11 @@ function App() {
                               const alreadyImported = repositories.some(
                                 (item) =>
                                   item.fullName?.toLowerCase() ===
-                                  repo.fullName?.toLowerCase()
+                                  repo.fullName?.toLowerCase(),
                               );
 
                               return (
-                                <div
-                                  className="github-repo-card"
-                                  key={repo.id}
-                                >
+                                <div className="github-repo-card" key={repo.id}>
                                   <div className="github-repo-card-header">
                                     <span className="repo-icon">⌘</span>
 
@@ -1042,7 +1235,7 @@ function App() {
                                       Updated{" "}
                                       {repo.updatedAt
                                         ? new Date(
-                                            repo.updatedAt
+                                            repo.updatedAt,
                                           ).toLocaleDateString()
                                         : "N/A"}
                                     </span>
@@ -1088,10 +1281,7 @@ function App() {
                       )}
 
                       {/* Manual Repository Connection */}
-                      <form
-                        className="form-panel"
-                        onSubmit={addRepository}
-                      >
+                      <form className="form-panel" onSubmit={addRepository}>
                         <h3>Connect a repository manually</h3>
 
                         <input
@@ -1099,9 +1289,7 @@ function App() {
                           placeholder="https://github.com/username/repository"
                           required
                           value={repoUrl}
-                          onChange={(e) =>
-                            setRepoUrl(e.target.value)
-                          }
+                          onChange={(e) => setRepoUrl(e.target.value)}
                         />
 
                         <button className="primary-btn">
@@ -1111,15 +1299,10 @@ function App() {
 
                       {/* Connected Repositories */}
                       <div className="panel">
-                        <h2>
-                          Connected Repositories ({repositories.length})
-                        </h2>
+                        <h2>Connected Repositories ({repositories.length})</h2>
 
                         {repositories.map((repo) => (
-                          <div
-                            className="repo-row repo-detail"
-                            key={repo.id}
-                          >
+                          <div className="repo-row repo-detail" key={repo.id}>
                             <span className="repo-icon">⌘</span>
 
                             <div>
@@ -1132,13 +1315,29 @@ function App() {
                               >
                                 Open on GitHub ↗
                               </a>
+                              <button
+                                className="primary-btn"
+                                disabled={indexingRepoId === repo.id}
+                                onClick={() => indexRepository(repo)}
+                              >
+                                {indexingRepoId === repo.id
+                                  ? "Indexing..."
+                                  : "Index Repository"}
+                              </button>
+
+                              {indexingResults[repo.id] && (
+                                <p>
+                                  ✓ Indexed:{" "}
+                                  {indexingResults[repo.id].indexedFiles} files,{" "}
+                                  {indexingResults[repo.id].indexedChunks}{" "}
+                                  chunks
+                                </p>
+                              )}
                             </div>
 
                             <button
                               className="danger-btn"
-                              onClick={() =>
-                                deleteRepository(repo.id)
-                              }
+                              onClick={() => deleteRepository(repo.id)}
                             >
                               Disconnect
                             </button>
@@ -1165,10 +1364,7 @@ function App() {
                 >
                   {activeProject && (
                     <>
-                      <form
-                        className="form-panel"
-                        onSubmit={addMember}
-                      >
+                      <form className="form-panel" onSubmit={addMember}>
                         <h3>Invite a team member</h3>
 
                         <input
@@ -1176,44 +1372,460 @@ function App() {
                           placeholder="Member's registered email"
                           required
                           value={memberEmail}
-                          onChange={(e) =>
-                            setMemberEmail(e.target.value)
-                          }
+                          onChange={(e) => setMemberEmail(e.target.value)}
                         />
 
-                        <button className="primary-btn">
-                          Add Member
-                        </button>
+                        <button className="primary-btn">Add Member</button>
                       </form>
 
                       <div className="panel">
                         <h2>Project Members</h2>
 
                         {activeProject.members?.map((member) => (
-                          <div
-                            className="member-row"
-                            key={member.id}
-                          >
+                          <div className="member-row" key={member.id}>
                             <div className="user-avatar">
-                              {member.user?.name
-                                ?.charAt(0)
-                                ?.toUpperCase()}
+                              {member.user?.name?.charAt(0)?.toUpperCase()}
                             </div>
 
                             <div>
                               <strong>{member.user?.name}</strong>
-                              <p className="muted">
-                                {member.user?.email}
-                              </p>
+                              <p className="muted">{member.user?.email}</p>
                             </div>
 
-                            <span className="role-badge">
-                              {member.role}
-                            </span>
+                            <span className="role-badge">{member.role}</span>
                           </div>
                         ))}
                       </div>
                     </>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "ai-review" && (
+                <PageSection
+                  title="AI Code Review"
+                  subtitle="Get AI-powered feedback on bugs, security, performance, and code quality."
+                >
+                  <form className="form-panel" onSubmit={reviewCode}>
+                    <h3>Submit code for review</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste your code here..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={aiReviewLoading}
+                    >
+                      {aiReviewLoading ? "Reviewing..." : "✦ Review Code"}
+                    </button>
+                  </form>
+
+                  {aiReview && (
+                    <div className="panel">
+                      <h2>AI Review Results</h2>
+
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {aiReview.replace(/\\([`*_{}\[\]()#+.!|>~-])/g, "$1")}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "test-generator" && (
+                <PageSection
+                  title="AI Test Generator"
+                  subtitle="Generate unit tests, edge cases, and expected outputs for your code."
+                >
+                  <form className="form-panel" onSubmit={generateTests}>
+                    <h3>Generate test cases</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste your code here..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={testGenerationLoading}
+                    >
+                      {testGenerationLoading
+                        ? "Generating..."
+                        : "✓ Generate Test Cases"}
+                    </button>
+                  </form>
+
+                  {generatedTests && (
+                    <div className="panel">
+                      <h2>Generated Test Cases</h2>
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {generatedTests.replace(
+                            /\\([`*_{}\[\]()#+.!|>~-])/g,
+                            "$1",
+                          )}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "bug-fixer" && (
+                <PageSection
+                  title="AI Bug Fixer"
+                  subtitle="Detect bugs, understand errors, and generate corrected code using AI."
+                >
+                  <form className="form-panel" onSubmit={fixBugs}>
+                    <h3>Debug your code</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste your buggy code here..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={bugFixLoading}
+                    >
+                      {bugFixLoading ? "Fixing Bugs..." : "⚡ Fix My Code"}
+                    </button>
+                  </form>
+
+                  {bugFixResult && (
+                    <div className="panel">
+                      <h2>AI Bug Fix Results</h2>
+
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {bugFixResult.replace(
+                            /\\([`*_{}\[\]()#+.!|>~-])/g,
+                            "$1",
+                          )}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "code-explainer" && (
+                <PageSection
+                  title="AI Code Explanation"
+                  subtitle="Understand unfamiliar code with beginner-friendly explanations and complexity analysis."
+                >
+                  <form className="form-panel" onSubmit={explainCode}>
+                    <h3>Explain your code</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste code you want explained..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={explanationLoading}
+                    >
+                      {explanationLoading ? "Explaining..." : "📖 Explain Code"}
+                    </button>
+                  </form>
+
+                  {codeExplanation && (
+                    <div className="panel">
+                      <h2>AI Code Explanation</h2>
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {codeExplanation.replace(
+                            /\\([`*_{}\[\]()#+.!|>~-])/g,
+                            "$1",
+                          )}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "documentation" && (
+                <PageSection
+                  title="AI Documentation Generator"
+                  subtitle="Generate professional documentation for your code automatically."
+                >
+                  <form className="form-panel" onSubmit={generateDocumentation}>
+                    <h3>Generate code documentation</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste your code here..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={documentationLoading}
+                    >
+                      {documentationLoading
+                        ? "Generating Documentation..."
+                        : "📝 Generate Documentation"}
+                    </button>
+                  </form>
+
+                  {documentation && (
+                    <div className="panel">
+                      <h2>Generated Documentation</h2>
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {documentation.replace(
+                            /\\([`*_{}\[\]()#+.!|>~-])/g,
+                            "$1",
+                          )}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "refactor" && (
+                <PageSection
+                  title="AI Code Refactoring"
+                  subtitle="Improve code quality, readability, performance and maintainability."
+                >
+                  <form className="form-panel" onSubmit={refactorCode}>
+                    <h3>Refactor your code</h3>
+
+                    <select
+                      value={aiLanguage}
+                      onChange={(e) => setAiLanguage(e.target.value)}
+                    >
+                      <option value="javascript">JavaScript</option>
+                      <option value="typescript">TypeScript</option>
+                      <option value="python">Python</option>
+                      <option value="java">Java</option>
+                      <option value="cpp">C++</option>
+                      <option value="go">Go</option>
+                    </select>
+
+                    <textarea
+                      placeholder="Paste code you want to refactor..."
+                      value={aiCode}
+                      onChange={(e) => setAiCode(e.target.value)}
+                      rows={14}
+                      required
+                    />
+
+                    <button
+                      className="primary-btn"
+                      type="submit"
+                      disabled={refactoringLoading}
+                    >
+                      {refactoringLoading
+                        ? "Refactoring..."
+                        : "♻️ Refactor Code"}
+                    </button>
+                  </form>
+
+                  {refactoredCode && (
+                    <div className="panel">
+                      <h2>Refactoring Results</h2>
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {refactoredCode.replace(
+                            /\\([`*_{}\[\]()#+.!|>~-])/g,
+                            "$1",
+                          )}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+                </PageSection>
+              )}
+
+              {page === "collaboration" && (
+                <Collaboration
+                  token={token}
+                  projectId={activeProject?.id}
+                  userName={user?.name}
+                />
+              )}
+
+              {page === "codebase-chat" && (
+                <PageSection
+                  title="AI Codebase Chat"
+                  subtitle="Ask questions about your GitHub repository using RAG-powered code search."
+                >
+                  <div className="form-panel">
+                    <h3>Select a repository</h3>
+
+                    {!activeProject ? (
+                      <EmptyState text="Please select a project first." />
+                    ) : repositories.length === 0 ? (
+                      <EmptyState text="Connect a GitHub repository first." />
+                    ) : (
+                      <>
+                        <select
+                          value={selectedRepositoryId}
+                          onChange={(e) =>
+                            setSelectedRepositoryId(e.target.value)
+                          }
+                        >
+                          <option value="">Choose a repository</option>
+                          {repositories.map((repo) => (
+                            <option key={repo.id} value={repo.id}>
+                              {repo.fullName}
+                            </option>
+                          ))}
+                        </select>
+
+                        <form onSubmit={askCodebase}>
+                          <textarea
+                            placeholder="Example: Explain the authentication flow in this project..."
+                            value={codebaseQuestion}
+                            onChange={(e) =>
+                              setCodebaseQuestion(e.target.value)
+                            }
+                            rows={4}
+                            minLength={3}
+                            maxLength={2000}
+                            required
+                          />
+
+                          <button
+                            className="primary-btn"
+                            type="submit"
+                            disabled={codebaseLoading || !selectedRepositoryId}
+                          >
+                            {codebaseLoading
+                              ? "Analyzing codebase..."
+                              : "💬 Ask AI"}
+                          </button>
+                        </form>
+                      </>
+                    )}
+                  </div>
+
+                  {codebaseLoading && (
+                    <div className="panel">
+                      <p>
+                        Searching repository code and generating an answer...
+                      </p>
+                    </div>
+                  )}
+
+                  {codebaseAnswer && (
+                    <div className="panel">
+                      <h2>AI Answer</h2>
+
+                      <div className="ai-review-result">
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                          {codebaseAnswer}
+                        </ReactMarkdown>
+                      </div>
+                    </div>
+                  )}
+
+                  {codebaseSources.length > 0 && (
+                    <div className="panel">
+                      <h2>📁 Source References</h2>
+
+                      {codebaseSources.map((source, index) => (
+                        <div
+                          className="repo-row"
+                          key={`${source.filePath}-${index}`}
+                        >
+                          <div>
+                            <strong>{source.filePath}</strong>
+                            <p className="muted">
+                              {source.language || "Code"} · Lines{" "}
+                              {source.startLine}–{source.endLine}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </PageSection>
               )}
@@ -1223,10 +1835,7 @@ function App() {
                   title="URL Shortener"
                   subtitle="Create short links and track their performance."
                 >
-                  <form
-                    className="form-panel"
-                    onSubmit={createShortUrl}
-                  >
+                  <form className="form-panel" onSubmit={createShortUrl}>
                     <h3>Create a short link</h3>
 
                     <input
@@ -1234,27 +1843,17 @@ function App() {
                       placeholder="https://example.com/long-url"
                       required
                       value={originalUrl}
-                      onChange={(e) =>
-                        setOriginalUrl(e.target.value)
-                      }
+                      onChange={(e) => setOriginalUrl(e.target.value)}
                     />
 
-                    <button className="primary-btn">
-                      Generate Short URL
-                    </button>
+                    <button className="primary-btn">Generate Short URL</button>
 
                     {shortLink && (
                       <div className="short-result">
                         <div>
-                          <span className="muted">
-                            Your short link
-                          </span>
+                          <span className="muted">Your short link</span>
 
-                          <a
-                            href={shortLink}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
+                          <a href={shortLink} target="_blank" rel="noreferrer">
                             {shortLink}
                           </a>
                         </div>
@@ -1323,9 +1922,7 @@ function TaskRow({ task }) {
     <div className="task-row">
       <div>
         <strong>{task.title}</strong>
-        <span className="muted">
-          {task.priority} priority
-        </span>
+        <span className="muted">{task.priority} priority</span>
       </div>
 
       <span className={`status-badge ${task.status?.toLowerCase()}`}>
@@ -1357,9 +1954,7 @@ function AnalyticsLookup({ onView }) {
         required
       />
 
-      <button className="primary-btn">
-        View Analytics
-      </button>
+      <button className="primary-btn">View Analytics</button>
     </form>
   );
 }

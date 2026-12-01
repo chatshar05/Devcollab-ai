@@ -1,0 +1,55 @@
+{
+  "name": "devcollab-ai",
+  "displayName": "DevCollab AI",
+  "description": "AI-powered code review, debugging, testing and codebase intelligence inside VS Code.",
+  "version": "1.0.0",
+  "publisher": "devcollab",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["AI", "Other"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
+  },
+  "contributes": {
+    "commands": [
+      {"command":"devcollab.login","title":"DevCollab AI: Login"},
+      {"command":"devcollab.logout","title":"DevCollab AI: Logout"},
+      {"command":"devcollab.review","title":"DevCollab AI: Code Review"},
+      {"command":"devcollab.fix","title":"DevCollab AI: Find and Fix Bugs"},
+      {"command":"devcollab.explain","title":"DevCollab AI: Explain Code"},
+      {"command":"devcollab.tests","title":"DevCollab AI: Generate Tests"},
+      {"command":"devcollab.docs","title":"DevCollab AI: Generate Documentation"},
+      {"command":"devcollab.refactor","title":"DevCollab AI: Refactor Code"},
+      {"command":"devcollab.ask","title":"DevCollab AI: Ask Codebase"},
+      {"command":"devcollab.server","title":"DevCollab AI: Configure Backend URL"}
+    ],
+    "menus": {
+      "editor/context": [
+        {"command":"devcollab.review","group":"devcollab@1"},
+        {"command":"devcollab.fix","group":"devcollab@2"},
+        {"command":"devcollab.explain","group":"devcollab@3"},
+        {"command":"devcollab.tests","group":"devcollab@4"},
+        {"command":"devcollab.refactor","group":"devcollab@5"}
+      ]
+    },
+    "configuration": {
+      "title": "DevCollab AI",
+      "properties": {
+        "devcollab.serverUrl": {
+          "type": "string",
+          "default": "http://localhost:5001",
+          "description": "DevCollab AI backend URL"
+        }
+      }
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.7.2"
+  }
+}

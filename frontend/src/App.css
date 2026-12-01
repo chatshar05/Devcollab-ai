@@ -805,3 +805,254 @@ textarea::placeholder {
     flex-wrap: wrap;
   }
 }
+
+.ai-review-result {
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.ai-review-result h1,
+.ai-review-result h2,
+.ai-review-result h3 {
+  margin: 20px 0 10px;
+}
+
+.ai-review-result p {
+  margin: 10px 0;
+}
+
+.ai-review-result ul,
+.ai-review-result ol {
+  padding-left: 24px;
+  margin: 10px 0;
+}
+
+.ai-review-result pre {
+  background: #111827;
+  color: #e5e7eb;
+  padding: 16px;
+  border-radius: 10px;
+  overflow-x: auto;
+}
+
+.ai-review-result code {
+  font-family: monospace;
+}
+
+.ai-review-result :not(pre) > code {
+  background: #e5e7eb;
+  color: #111827;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.ai-review-result table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ai-review-result th,
+.ai-review-result td {
+  border: 1px solid #374151;
+  padding: 8px;
+  text-align: left;
+}
+.collab-page {
+  width: 100%;
+}
+
+.collab-header,
+.collab-status,
+.collab-editor-info {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.collab-header {
+  margin-bottom: 20px;
+}
+
+.collab-header p {
+  color: var(--muted, #9ca3af);
+}
+
+.collab-status {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.collab-editor-info {
+  justify-content: flex-start;
+  padding: 12px;
+  background: #111827;
+  color: #d1d5db;
+  font-size: 13px;
+  border-radius: 8px 8px 0 0;
+}
+
+.collab-code-editor {
+  width: 100%;
+  min-height: 500px;
+  resize: vertical;
+  padding: 20px;
+  background: #0b1220;
+  color: #d1e7ff;
+  border: 1px solid #303b4b;
+  border-radius: 0 0 8px 8px;
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 14px;
+  line-height: 1.7;
+  tab-size: 2;
+  outline: none;
+}
+
+.collab-code-editor:focus {
+  border-color: #38bdf8;
+}
+
+.collab-code-editor:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.collab-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 2fr);
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.collab-toolbar select {
+  width: 100%;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #333);
+  border-radius: 9px;
+  background: var(--card, #171717);
+  color: inherit;
+}
+
+@media (max-width: 700px) {
+  .collab-toolbar { grid-template-columns: 1fr; }
+}
+
+
+.collab-commit-toolbar {
+  display: flex;
+  gap: 12px;
+  margin: 12px 0 18px;
+}
+
+.collab-commit-toolbar input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  background: var(--card, #171717);
+  color: inherit;
+}
+
+.collab-commit-toolbar button {
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.collab-commit-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .collab-commit-toolbar {
+    flex-direction: column;
+  }
+}
+
+
+.collab-github-panel {
+  margin: 24px 0;
+  padding: 20px;
+  border: 1px solid var(--border, #333);
+  border-radius: 12px;
+  background: var(--card, #171717);
+}
+
+.collab-pr-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.collab-pr-grid input,
+.collab-pr-description {
+  width: 100%;
+  min-width: 0;
+  padding: 11px;
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.collab-pr-description {
+  min-height: 75px;
+  resize: vertical;
+  margin-bottom: 10px;
+}
+
+.collab-github-panel button {
+  padding: 10px 15px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.collab-commits-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 24px;
+}
+
+.collab-commits-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.collab-commit-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border, #333);
+  border-radius: 8px;
+}
+
+.collab-commit-item strong,
+.collab-commit-item small {
+  display: block;
+}
+
+.collab-commit-item small {
+  margin-top: 5px;
+  opacity: .7;
+}
+
+.collab-commit-item a {
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .collab-pr-grid { grid-template-columns: 1fr; }
+  .collab-commit-item { align-items: flex-start; }
+}

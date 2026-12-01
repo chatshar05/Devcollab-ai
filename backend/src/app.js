@@ -9,6 +9,7 @@ const urlRoutes = require("./routes/urlRoutes");
 const { redirectUrl } = require("./controllers/urlController");
 const repositoryRoutes = require("./routes/repositoryRoutes");
 const githubRoutes = require("./routes/githubRoutes");
+const aiRoutes = require("./routes/aiRoutes");
 
 
 const app = express();
@@ -22,6 +23,7 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/urls", urlRoutes);
 app.use("/api/repositories", repositoryRoutes);
 app.use("/api/github", githubRoutes);
+app.use("/api/ai", aiRoutes);
 
 // Health check
 app.get("/", (req, res) => {

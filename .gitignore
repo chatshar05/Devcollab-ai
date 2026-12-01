@@ -1,8 +1,8 @@
-cat > .gitignore <<'EOF'
 # Environment variables and secrets
 .env
 .env.*
 !.env.example
+!**/.env.example
 
 # Dependencies
 node_modules/
@@ -28,7 +28,9 @@ npm-debug.log*
 .vscode/
 .idea/
 
-# Temporary files
+# Temporary and local backup files
 *.tmp
 *.swp
-EOF
+*.bak
+*.backup
+*.dump

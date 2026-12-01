@@ -27,21 +27,21 @@ enum TaskPriority {
 }
 
 model User {
-  id                         String   @id @default(uuid())
+  id                         String    @id @default(uuid())
   name                       String
-  email                      String   @unique
+  email                      String    @unique
   passwordHash               String
-  githubId                   String?  @unique
+  githubId                   String?   @unique
   githubUsername             String?
   githubAccessTokenEncrypted String?
   githubConnectedAt          DateTime?
-  createdAt                  DateTime @default(now())
-  updatedAt                  DateTime @updatedAt
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
 
-  ownedProjects Project[]      @relation("ProjectOwner")
+  ownedProjects Project[]       @relation("ProjectOwner")
   memberships   ProjectMember[]
-  assignedTasks Task[]         @relation("TaskAssignee")
-  createdTasks  Task[]         @relation("TaskCreator")
+  assignedTasks Task[]          @relation("TaskAssignee")
+  createdTasks  Task[]          @relation("TaskCreator")
   shortUrls     ShortUrl[]
 }
 
@@ -53,11 +53,11 @@ model Project {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  owner       User           @relation("ProjectOwner", fields: [ownerId], references: [id])
-  members     ProjectMember[]
-  tasks       Task[]
+  owner        User            @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members      ProjectMember[]
+  tasks        Task[]
   repositories Repository[]
-  shortUrls   ShortUrl[]
+  shortUrls    ShortUrl[]
 }
 
 model ProjectMember {
@@ -91,13 +91,14 @@ model Task {
 }
 
 model Repository {
-  id            String   @id @default(uuid())
+  id            String         @id @default(uuid())
   name          String
-  fullName      String   @unique
+  fullName      String         @unique
   githubUrl     String
-  defaultBranch String   @default("main")
+  defaultBranch String         @default("main")
   projectId     String
-  createdAt     DateTime @default(now())
+  createdAt     DateTime       @default(now())
+  codeDocuments CodeDocument[]
 
   project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
@@ -117,12 +118,43 @@ model ShortUrl {
 }
 
 model UrlClick {
-  id        String   @id @default(uuid())
+  id         String   @id @default(uuid())
   shortUrlId String
-  clickedAt DateTime @default(now())
-  referrer  String?
+  clickedAt  DateTime @default(now())
+  referrer   String?
 
   shortUrl ShortUrl @relation(fields: [shortUrlId], references: [id], onDelete: Cascade)
 
   @@index([shortUrlId, clickedAt])
+}
+
+model CodeDocument {
+  id           String   @id @default(uuid())
+  repositoryId String
+  filePath     String
+  language     String?
+  fileHash     String
+  indexedAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  repository Repository  @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  chunks     CodeChunk[]
+
+  @@unique([repositoryId, filePath])
+  @@index([repositoryId])
+}
+
+model CodeChunk {
+  id         String                      @id @default(uuid())
+  documentId String
+  chunkIndex Int
+  content    String                      @db.Text
+  startLine  Int
+  endLine    Int
+  embedding  Unsupported("vector(768)")?
+
+  document CodeDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId, chunkIndex])
+  @@index([documentId])
 }

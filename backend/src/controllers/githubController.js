@@ -18,12 +18,7 @@ const connectGitHub = async (req, res) => {
 
     const state = crypto.randomBytes(32).toString("hex");
 
-    await redis.set(
-      `github:oauth:state:${state}`,
-      req.userId,
-      "EX",
-      600
-    );
+    await redis.set(`github:oauth:state:${state}`, req.userId, "EX", 600);
 
     const params = new URLSearchParams({
       client_id: process.env.GITHUB_CLIENT_ID,
@@ -78,10 +73,15 @@ const githubCallback = async (req, res) => {
           code,
           redirect_uri: CALLBACK_URL,
         }),
-      }
+      },
     );
 
     const tokenData = await tokenResponse.json();
+    console.error("GitHub token exchange details:", {
+      status: tokenResponse.status,
+      error: tokenData.error,
+      description: tokenData.error_description,
+    });
 
     if (!tokenResponse.ok || tokenData.error || !tokenData.access_token) {
       throw new Error("GitHub token exchange failed");
@@ -201,7 +201,7 @@ const getGitHubRepositories = async (req, res) => {
           Accept: "application/vnd.github+json",
           "X-GitHub-Api-Version": "2022-11-28",
         },
-      }
+      },
     );
 
     if (!response.ok) {

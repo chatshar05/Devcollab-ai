@@ -4,7 +4,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import Collaboration from "./Collaboration";
 
-const API = "http://localhost:5001";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
 async function api(endpoint, token, options = {}) {
   const response = await fetch(`${API}${endpoint}`, {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import * as Y from "yjs";
 
-const API = "http://localhost:5001";
+const API = import.meta.env.VITE_API_URL || "http://localhost:5001";
 
 export default function Collaboration({ token, projectId, userName }) {
   const [repositories, setRepositories] = useState([]);
